@@ -1,0 +1,36 @@
+name: Publish levels
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build manifest
+        run: |
+          mkdir site
+          entries=""
+          for file in level_*.json; do
+            [ -e "$file" ] || continue
+            id=${file#level_}
+            id=${id%.json}
+            hash=$(md5sum "$file" | cut -d' ' -f1)
+            entries="$entries${entries:+,}{\"id\":\"$id\",\"hash\":\"$hash\"}"
+            cp "$file" site/
+          done
+          echo "{\"levels\":[$entries]}" > site/manifest.json
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
